@@ -73,17 +73,10 @@ Java_ai_hearth_app_LlamaBridge_nativeLoadModel(JNIEnv * env, jobject,
         return 0;
     }
 
-    llama_sampler_chain_params sparams = llama_sampler_chain_default_params();
-    llama_sampler * smpl = llama_sampler_chain_init(sparams);
-    llama_sampler_chain_add(smpl, llama_sampler_init_top_k(40));
-    llama_sampler_chain_add(smpl, llama_sampler_init_top_p(0.95f, 1));
-    llama_sampler_chain_add(smpl, llama_sampler_init_temp(0.7f));
-    llama_sampler_chain_add(smpl, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
-
     HearthCtx * h = new HearthCtx();
     h->model = model;
     h->ctx   = ctx;
-    h->smpl  = smpl;
+    h->smpl  = nullptr;   // built per generation so settings can change live
     h->vocab = llama_model_get_vocab(model);
 
     LOGI("model loaded, n_ctx=%u", llama_n_ctx(ctx));
@@ -143,10 +136,28 @@ Java_ai_hearth_app_LlamaBridge_nativeFormatChat(JNIEnv * env, jobject, jlong han
 // Returning false from Kotlin stops generation.
 JNIEXPORT jstring JNICALL
 Java_ai_hearth_app_LlamaBridge_nativeGenerate(JNIEnv * env, jobject, jlong handle,
-                                              jstring jPrompt, jint maxTokens, jobject callback) {
+                                              jstring jPrompt, jint maxTokens,
+                                              jfloat temp, jfloat topP, jint topK,
+                                              jfloat repeatPenalty, jobject callback) {
     HearthCtx * h = reinterpret_cast<HearthCtx *>(handle);
     if (h == nullptr) return env->NewStringUTF("");
     h->stop = false;
+
+    // ---- build a sampler for this run using the user's settings ----
+    if (h->smpl != nullptr) { llama_sampler_free(h->smpl); h->smpl = nullptr; }
+    llama_sampler_chain_params sparams = llama_sampler_chain_default_params();
+    h->smpl = llama_sampler_chain_init(sparams);
+    if (repeatPenalty > 1.0f) {
+        llama_sampler_chain_add(h->smpl, llama_sampler_init_penalties(64, repeatPenalty, 0.0f, 0.0f));
+    }
+    if (temp <= 0.01f) {
+        llama_sampler_chain_add(h->smpl, llama_sampler_init_greedy());
+    } else {
+        if (topK > 0)   llama_sampler_chain_add(h->smpl, llama_sampler_init_top_k(topK));
+        if (topP < 1.0f) llama_sampler_chain_add(h->smpl, llama_sampler_init_top_p(topP, 1));
+        llama_sampler_chain_add(h->smpl, llama_sampler_init_temp(temp));
+        llama_sampler_chain_add(h->smpl, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
+    }
 
     const std::string prompt = jstr(env, jPrompt);
 

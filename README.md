@@ -12,6 +12,35 @@ where the browser/WebGPU version runs out of memory and crashes.
 
 ---
 
+## Features
+
+**Chats**
+- Projects, each holding multiple chats; rename and delete either
+- Everything saved on the phone and restored when the app reopens
+- Markdown rendering: bold, italic, headings, lists, inline code and code blocks
+- Copy, Speak and Regenerate on any reply
+- Live speed readout in tokens/sec
+
+**Input**
+- Voice input via the phone's built-in speech recogniser
+- Attach a document — PDF, TXT, MD, CSV, JSON, code — and ask about it
+- Prompt presets: Summarize, Explain simply, Fix grammar, Translate, Key points, Reply
+- Share text from any other app straight into Hearth
+
+**Output**
+- Read replies aloud (text-to-speech), toggled in Settings
+- Export or share the whole conversation as text
+
+**Settings**
+- Custom system prompt (the AI's personality)
+- Temperature, reply length, repeat penalty, how many messages to remember
+
+PDF text is extracted by the app itself rather than a library, which keeps the
+build small and dependency-free. Scanned/image-only PDFs contain no text, and the
+app says so plainly instead of returning nonsense.
+
+---
+
 ## Build the APK in the cloud (no Android Studio needed)
 
 Your PC doesn't need to build anything — GitHub builds it for free.
